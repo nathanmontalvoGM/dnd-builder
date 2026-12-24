@@ -571,19 +571,28 @@ function renderAttacks(s, p) {
     </tr>${(s.weaponAttacks ?? []).map(w => `<tr class="item-attack">
       <th scope="row">${esc(w.name)}${masteryTag(masteryFor(s, `${w.name} ${w.source ?? ""}`))}</th><td>${signed(w.attack)}${diceTag(w.attackDice)}</td><td>${esc(w.damage)}</td>
       <td class="muted">${esc([ABILITIES[w.ability], w.properties].filter(Boolean).join("; "))}</td>
-    </tr>`).join("")}</tbody></table>
-    ${p.attacks.length ? `<table class="attack-table">
-      <thead><tr><th scope="col">Name</th><th scope="col">Attack</th><th scope="col">Damage</th><th scope="col">Notes</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
-      <tbody>${p.attacks.map((a, i) => `<tr>
-        <td><input type="text" data-attack="${i}" data-field="name" data-focus="atk-${i}-name" value="${esc(a.name)}" aria-label="Attack name">${masteryTag(masteryFor(s, a.name))}</td>
-        <td><input type="text" data-attack="${i}" data-field="bonus" data-focus="atk-${i}-bonus" value="${esc(a.bonus)}" aria-label="Attack bonus" class="narrow"></td>
-        <td><input type="text" data-attack="${i}" data-field="damage" data-focus="atk-${i}-damage" value="${esc(a.damage)}" aria-label="Damage"></td>
-        <td><input type="text" data-attack="${i}" data-field="notes" data-focus="atk-${i}-notes" value="${esc(a.notes)}" aria-label="Notes"></td>
-        <td><button type="button" class="link-btn" data-remove-attack="${i}" aria-label="Remove ${esc(a.name || "attack")}">Remove</button></td>
-      </tr>`).join("")}</tbody></table>` : `<p class="muted attack-hint">Add your weapons here. Attack bonus is your Strength or Dexterity modifier plus your proficiency bonus if you're trained with it.</p>`}
+    </tr>`).join("")}${p.attacks.map((a, i) => customAttackRow(s, a, i)).join("")}</tbody></table>
+    ${!p.attacks.length && !(s.weaponAttacks ?? []).length ? `<p class="muted attack-hint">Add your weapons here. Attack bonus is your Strength or Dexterity modifier plus your proficiency bonus if you're trained with it.</p>` : ""}
     ${attackEffectNote(s)}
     ${renderMasteries(s)}
     <button type="button" class="btn" data-add-attack>Add an attack</button>`, "section");
+}
+
+// Attacks the player typed in. They read like the others in the list; Edit opens the fields.
+function customAttackRow(s, a, i) {
+  if (!ui.editAttacks?.has(i)) {
+    const bonus = /^[+-]?\d+$/.test(a.bonus.trim()) ? signed(Number(a.bonus)) : a.bonus;
+    return `<tr class="custom-attack">
+      <th scope="row">${esc(a.name || "Unnamed attack")}${masteryTag(masteryFor(s, a.name))}</th><td>${esc(bonus)}</td><td>${esc(a.damage)}</td>
+      <td class="muted">${esc(a.notes)} <button type="button" class="link-btn atk-edit" data-edit-attack="${i}" aria-label="Edit ${esc(a.name || "attack")}">Edit</button></td>
+    </tr>`;
+  }
+  const f = (field, label, cls = "") => `<label class="atk-field ${cls}"><span>${label}</span><input type="text" data-attack="${i}" data-field="${field}" data-focus="atk-${i}-${field}" value="${esc(a[field])}"></label>`;
+  return `<tr class="attack-editing"><td colspan="4"><div class="atk-form">
+      ${f("name", "Name", "wide")}${f("bonus", "Attack", "narrow")}${f("damage", "Damage")}${f("notes", "Notes", "wide")}
+      <div class="atk-actions"><button type="button" class="btn" data-done-attack="${i}">Done</button>
+      <button type="button" class="link-btn" data-remove-attack="${i}" aria-label="Remove ${esc(a.name || "attack")}">Remove</button></div>
+    </div></td></tr>`;
 }
 
 function renderResources(s, p) {
@@ -1396,8 +1405,6 @@ function onChange(e) {
   const t = e.target;
   if (t.matches("[data-rest-swap]")) return changeRestPick(t.dataset.restSwap, t.value, Number(t.dataset.slot ?? 0));
   if (t.matches("[data-item-base]")) return itemChange(p => { const it = p.items.find(x => x.uid === t.dataset.itemBase); if (it) { if (t.value) it.base = t.value; else delete it.base; } });
-  // Leaving an attack's name box: redraw so its Weapon Mastery tag follows the new name.
-  if (t.dataset.attack != null && t.dataset.field === "name") return render();
   if (ui.fxPicker && t.matches("[data-fx-others]")) { ui.fxPicker.others = t.checked; return; }
   if (ui.itemPicker && t.closest(".ip-modal")) {
     const F = ui.itemFilter;
@@ -1561,8 +1568,17 @@ function onClick(e) {
   if (d.draftRemoveEffect) { ui.itemDraft.effects.splice(Number(d.draftRemoveEffect), 1); render(); return; }
   if (d.draftCancel !== undefined) { ui.itemDraft = null; render(); return; }
   if (d.draftSave !== undefined) return saveDraft();
-  if (d.addAttack !== undefined) return change(p => { p.attacks.push({ name: "", bonus: "", damage: "", notes: "" }); });
-  if (d.removeAttack) return change(p => { p.attacks.splice(Number(d.removeAttack), 1); });
+  if (d.addAttack !== undefined) {
+    change(p => { p.attacks.push({ name: "", bonus: "", damage: "", notes: "" }); (ui.editAttacks ??= new Set()).add(p.attacks.length - 1); });
+    root.querySelector(`[data-focus="atk-${state.file.play.attacks.length - 1}-name"]`)?.focus(); return;
+  }
+  if (d.editAttack) { (ui.editAttacks ??= new Set()).add(Number(d.editAttack)); render(); root.querySelector(`[data-focus="atk-${d.editAttack}-name"]`)?.focus(); return; }
+  if (d.doneAttack) { ui.editAttacks?.delete(Number(d.doneAttack)); render(); return; }
+  if (d.removeAttack) {
+    const n = Number(d.removeAttack);
+    ui.editAttacks = new Set([...(ui.editAttacks ?? [])].filter(x => x !== n).map(x => x > n ? x - 1 : x));
+    return change(p => { p.attacks.splice(n, 1); });
+  }
   if (d.hp) {
     const input = root.querySelector("[data-hp-amount]");
     const n = clampInt(input?.value, 0, 9999);

@@ -148,7 +148,7 @@ a:active { color: var(--active); }
   html, body { background: #fff !important; font-size: 10.5pt; }
 
   .topbar, .site-foot, .sheet-actions, .update-note, .hp-adjust, .hp-bar, .toast, .drop-overlay,
-  .panel-tools, .step-btn, [data-add-attack], [data-remove-attack], [data-ac-reset],
+  .panel-tools, .step-btn, [data-add-attack], [data-remove-attack], [data-edit-attack], [data-ac-reset],
   .feature-toggle::after, .group-toggle::after { display: none !important; }
 
   main, #app, .sheet { max-width: none !important; margin: 0 !important; padding: 0 !important; }

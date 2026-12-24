@@ -1021,3 +1021,13 @@ li.expert .dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--verdigr
 /* "any weapon" magic items: which weapon it is */
 .item-base { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9em; color: var(--muted); }
 .item-base select { font: inherit; color: var(--ink); max-width: 11rem; }
+
+/* Typed-in attacks: a normal row in the list, with Edit opening the fields in place. */
+.attack-table .atk-edit { margin-left: 0.4rem; font-size: 0.85rem; }
+.attack-table tr.attack-editing td { padding: 0.5rem 0; }
+.atk-form { display: grid; grid-template-columns: 2fr 5rem 1.2fr; gap: 0.4rem 0.6rem; align-items: end; padding: 0.5rem; border: 1px dashed var(--rule); }
+.atk-form .atk-field { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.8rem; color: var(--muted); }
+.atk-form .atk-field.wide:nth-of-type(4) { grid-column: 1 / -1; }
+.atk-form input { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0.3rem 0.45rem; }
+.atk-form .atk-actions { grid-column: 1 / -1; display: flex; gap: 0.8rem; align-items: center; }
+@media (max-width: 760px) { .attack-table tr.attack-editing { display: block; } .atk-form { grid-template-columns: 1fr 1fr; } .atk-form .atk-field.wide { grid-column: 1 / -1; } }
