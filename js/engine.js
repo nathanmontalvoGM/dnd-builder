@@ -182,10 +182,10 @@ function resolvePass(build, pack, scores, extras = {}, prior = null) {
   const out = {
     decisions: { class: [], background: [], species: [], abilities: [], spells: [], details: [], items: [], effects: [] },
     features: [], proficiencies: { skill: [], save: [], armor: [], weapon: [], tool: [], language: [] },
-    expertise: [], stats: {}, resources: {}, spells: [], feats: [], warnings: [], missing: new Set(),
+    expertise: [], stats: {}, resources: {}, spells: [], feats: [], warnings: [], missing: new Set(), steadyConcentration: new Set(),
     asi: [], notes: [], acFormulas: [], conditionalStats: [], advantages: [], resistances: [], unarmed: [], damageBonuses: [],
     bonusList: [], abilityMods: [], weapons: [], armorItems: [], acMin: [], statMult: {}, toggles: [], masteries: [],
-    sources: { classes: new Set(), subclasses: new Set(), species: new Set(), backgrounds: new Set(), feats: new Set(), spells: new Set() },
+    sources: { classes: new Set(), subclasses: new Set(), species: new Set(), backgrounds: new Set(), feats: new Set(), spells: new Set(), items: new Set() },
   };
   const level = Math.min(20, Math.max(1, build.level || 1));
   const ctx = { build, pack, out, level, prior, states: new Set(extras.states ?? []), scores: scores ?? Object.fromEntries(ABILITY_KEYS.map(a => [a, baseScores(build)[a] ?? 10])) };
@@ -374,6 +374,18 @@ function apply(ctx, g, scope, into, classLevel) {
         action: g.action, uses: g.uses ? { ...g.uses, max: evalFormula(g.uses.max, ctx, scope) } : null,
         dice: g.dice, die, stats, while: cond, bonus: g.bonus, key: `${scope.path}/${g.name}`, level: classLevel ?? null,
       });
+      // `picks: <choice id>` lists what was picked in that choice on the feature (Artificer plans, a stored spell).
+      if (g.picks) {
+        const vals = asArray(scope.choices.get(g.picks));
+        out.features[out.features.length - 1].picks = vals.map(v => ctx.pack.items?.[v] ? { value: v, label: ctx.pack.items[v].name, link: `#/items/${v}` }
+          : ctx.pack.spells?.[v] ? { value: v, label: ctx.pack.spells[v].name, link: `#/spells/${v}` } : { value: v, label: prettyValue(v) });
+        // item_plans: the picks are magic item plans; the sheet's item picker offers them and counts what you make.
+        if (g.item_plans) out.itemPlans = { plans: vals, max: evalFormula(g.item_plans.max ?? 0, ctx, scope) ?? 0, name: g.name };
+      }
+      // Concentration on these spells can't be broken by taking damage (Cartographer: Faerie Fire).
+      for (const id of asArray(g.steady_concentration)) out.steadyConcentration.add(id);
+      // Attacks with magic weapons may use this ability instead (Battle Smith: Intelligence).
+      if (g.magic_weapon_ability) out.magicWeaponAbility = g.magic_weapon_ability;
       for (const a of g.advantage ?? []) out.advantages.push({ ...a, source: g.name, while: live(a.while ?? cond) });
       if (g.resistances?.length) out.resistances.push({ damage: g.resistances, source: g.name, while: live(cond) });
       if (g.unarmed_strike) out.unarmed.push({ source: g.name, die: evalTemplate(g.unarmed_strike.die, ctx, scope), abilities: g.unarmed_strike.abilities ?? ["str"] });
@@ -404,7 +416,8 @@ function apply(ctx, g, scope, into, classLevel) {
       out.acFormulas.push({ name: g.name ?? source, base: g.base ?? 10, add: g.add ?? [], armor: g.armor ?? "none", shield: g.shield !== false, source });
       break;
     case "resource":
-      out.resources[g.id] = { ...out.resources[g.id], ...g, max: evalFormula(g.max, ctx, scope), source };
+      out.resources[g.id] = { ...out.resources[g.id], ...g, max: evalFormula(g.max, ctx, scope), source,
+        short_rest_regain: g.short_rest_regain != null ? evalFormula(g.short_rest_regain, ctx, scope) : out.resources[g.id]?.short_rest_regain };
       break;
     case "spells":
       for (const id of g.ids ?? []) addSpell(ctx, id, g, scope, source);
@@ -569,6 +582,29 @@ function queryOptions(ctx, q, scope) {
         })),
     };
   }
+  if (q.pool === "items") {
+    // Magic items, in tiers that open up by class level (the Artificer's Replicate Magic Item plans).
+    // Each tier names items (ids) and/or a whole kind (any: { rarity, item_type, not_types }); only
+    // tiers at or below the class's level are offered, each as its own group in the list.
+    const lvl = scope.classLevel ?? ctx.level;
+    const items = pack.items ?? {};
+    const tiers = q.tiers ?? [{ level: 0, ids: q.ids, any: q.any }];
+    const seen = new Set(), options = [];
+    const kind = e => `${titleCase(String(e.rarity ?? "").replace(/_/g, " "))} ${e.item_type ?? "item"}${e.attunement ? ", attunement" : ""}`.trim();
+    for (const t of tiers) {
+      if ((t.level ?? 0) > lvl) continue;
+      const named = asArray(t.ids).filter(id => items[id]);
+      const any = t.any ? Object.keys(items).filter(id => {
+        const e = items[id];
+        return (!t.any.rarity || e.rarity === t.any.rarity) && (!t.any.item_type || e.item_type === t.any.item_type)
+          && !asArray(t.any.not_types).includes(e.item_type);
+      }).sort((a, b) => items[a].name.localeCompare(items[b].name)) : [];
+      const add = (id, group) => { if (seen.has(id)) return; seen.add(id); options.push({ value: id, label: items[id].name, sub: kind(items[id]), link: `#/items/${id}`, group }); };
+      named.forEach(id => add(id, t.label ?? `Level ${t.level}+ plans`));
+      any.forEach(id => add(id, t.any_label ?? `Any ${String(t.any.rarity ?? "").replace(/_/g, " ")} ${t.any.item_type ?? "item"} (level ${t.level}+)`));
+    }
+    return { options };
+  }
   const bucket = { species: "species", backgrounds: "backgrounds", classes: "classes" }[q.pool];
   return { options: Object.entries(pack[bucket] ?? {}).map(([id, e]) => ({ value: id, label: e.name })) };
 }
@@ -640,6 +676,7 @@ function applyChoice(ctx, g, scope, into, classLevel, source) {
   if (dupes.length) { d.dupes = dupes; d.complete = false; }
   into.push(d);
   scope.choices.set(g.id, value);
+  if (g.from?.pool === "items") for (const v of value) ctx.out.sources.items.add(v); // so the sheet has their text
 
   if (g.options) {
     for (const v of value) {
@@ -923,7 +960,8 @@ export function summarize(build, pack, res = resolve(build, pack)) {
   const liveDamage = ab => res.damageBonuses.filter(d => !d.while && (!d.abilities || d.abilities.includes(ab)));
   // Weapons from magic items: attack and damage worked out like any weapon, plus the item's bonus.
   const weaponAttacks = (res.weapons ?? []).map(w => {
-    const ab = w.ability === "finesse" ? (mods.dex > mods.str ? "dex" : "str") : (ABILITY_KEYS.includes(w.ability) ? w.ability : "str");
+    let ab = w.ability === "finesse" ? (mods.dex > mods.str ? "dex" : "str") : (ABILITY_KEYS.includes(w.ability) ? w.ability : "str");
+    if (res.magicWeaponAbility && mods[res.magicWeaponAbility] > mods[ab]) ab = res.magicWeaponAbility; // weapons here are all magic items
     const plus = w.bonus ?? 0;
     const dmgMod = mods[ab] + plus + sumBonus(b => b.to === "damage") + liveDamage(ab).reduce((n, d) => n + (d.value ?? 0), 0);
     return {
@@ -977,5 +1015,6 @@ export function summarize(build, pack, res = resolve(build, pack)) {
     speed: Math.floor((res.stats.speed ?? 30) * (res.statMult?.speed ?? 1)), speedMult: res.statMult?.speed ?? 1, darkvision: res.stats.darkvision ?? 0, size: res.stats.size, creatureType: res.stats.creature_type,
     passivePerception: 10 + skills.find(s => s.name === "Perception").bonus,
     proficiencies: res.proficiencies, features: res.features, feats: res.feats, resources, spells, spellcasting, gold,
+    itemPlans: res.itemPlans ?? null, steadyConcentration: [...(res.steadyConcentration ?? [])],
   };
 }

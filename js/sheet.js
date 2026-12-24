@@ -438,8 +438,9 @@ function refreshContent(before) {
   const refs = [...new Set((f.play.items ?? []).filter(it => !it.custom && it.ref).map(it => it.ref))];
   const res = resolve(f.build, merged, { items: refs.map(id => ({ key: id, entry: merged.items?.[id] })).filter(x => x.entry) });
   change((p, file) => {
-    file.snapshot = snapshotFor(res, merged);
-    file.snapshot.items = Object.fromEntries(refs.filter(id => merged.items?.[id]).map(id => [id, merged.items[id]]));
+    const fromBuild = snapshotFor(res, merged); // includes items picked in the build (Artificer plans)
+    file.snapshot = fromBuild;
+    file.snapshot.items = { ...(fromBuild.items ?? {}), ...Object.fromEntries(refs.filter(id => merged.items?.[id]).map(id => [id, merged.items[id]])) };
     file.pack = { version: loadedPack.meta?.version, built: loadedPack.meta?.built };
     const after = summaryFor(file);
     const delta = (after.hp ?? 0) - (before.hp ?? 0);
@@ -501,7 +502,8 @@ function featureChips(f) {
 }
 function featureBody(f) {
   const facts = [...(f.die ? [["Die", f.die]] : []), ...(f.stats ?? []).map(st => [st.label, st.value])];
-  return `${facts.length ? `<dl class="facts compact feature-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}${f.while ? `<div><dt>Applies</dt><dd>while ${esc(f.while)}</dd></div>` : ""}</dl>` : ""}${md(f.text)}`;
+  const picks = f.picks?.length ? `<p class="feature-picks"><strong>${f.picks.length > 1 ? "Your picks" : "Your pick"}:</strong> ${f.picks.map(x => x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.label)}</a>` : esc(x.label)).join(", ")}</p>` : "";
+  return `${facts.length ? `<dl class="facts compact feature-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}${f.while ? `<div><dt>Applies</dt><dd>while ${esc(f.while)}</dd></div>` : ""}</dl>` : ""}${picks}${md(f.text)}`;
 }
 
 // Every number features carry, in one place: Martial Arts die, save DCs, Rage damage and so on.
@@ -858,7 +860,7 @@ function toggleState(state_, s) {
 // A window over the whole pack: search at the top, quick type and rarity filters, and an Advanced
 // section (attunement, what it does on the sheet, source, price, sort). It's drawn from ui.itemFilter
 // once; typing and filtering then show and hide rows in place, so the search box keeps its focus.
-const newItemFilter = () => ({ q: "", types: [], rarities: [], attune: "any", mine: false, effects: [], rules: false, source: "", maxPrice: "", inText: false, sort: "name", open: [], added: null });
+const newItemFilter = () => ({ q: "", types: [], rarities: [], attune: "any", mine: false, effects: [], rules: false, source: "", maxPrice: "", inText: false, sort: "name", open: [], added: null, plans: false });
 const searchText = s => ` ${String(s).toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9+]+/g, " ").trim()}`;
 const SOURCE_NAMES = { DMG24: "Dungeon Master's Guide (2024)", PHB24: "Player's Handbook (2024)", MM25: "Monster Manual (2025)", EFA: "Eberron: Forge of the Artificer",
   FRHoF: "Forgotten Realms: Heroes of Faerûn", FRAiF: "Forgotten Realms: Adventures in Faerûn" };
@@ -881,13 +883,14 @@ function renderItemPicker(s, p, f) {
   const raritiesHere = RARITIES.filter(([k]) => entries.some(([, e]) => (e.rarity ?? "varies") === k));
   const sources = [...new Set(entries.map(([, e]) => e.source).filter(Boolean))].sort((a, b) => (SOURCE_NAMES[a] ?? a).localeCompare(SOURCE_NAMES[b] ?? b));
   const advCount = advancedCount(F);
+  const plans = new Set(s.itemPlans?.plans ?? []);
   const rows = entries.map(([id, e]) => {
     const fx = itemEffectKinds(e);
     const effects = describeItemEffects(e);
     const price = itemPrice(e);
     return `<li class="ip-row" data-id="${esc(id)}" data-type="${esc(e.item_type ?? "")}" data-rarity="${esc(e.rarity ?? "varies")}" data-rank="${rarityRank(e.rarity)}"
         data-att="${e.attunement ? 1 : 0}" data-mine="${canAttune(e, classNames, speciesName, isCaster) ? 1 : 0}" data-fx=" ${fx.join(" ")} " data-src="${esc(e.source ?? "")}"
-        data-price="${price ?? ""}" data-q="${esc(searchText(`${e.name} ${itemLine(e)} ${effects.join(" ")}`))}">
+        data-price="${price ?? ""}" data-plan="${plans.has(id) ? 1 : 0}" data-q="${esc(searchText(`${e.name} ${itemLine(e)} ${effects.join(" ")}`))}">
       <div class="ip-line">
         <button type="button" class="ip-name" data-ip-preview="${esc(id)}" aria-expanded="false">
           <strong>${esc(e.name)}</strong>
@@ -906,6 +909,7 @@ function renderItemPicker(s, p, f) {
       <h2 id="ip-title">Add a magic item</h2>
       <div class="ip-controls">
         <input type="search" class="ip-search" data-ip-q data-focus="ip-q" value="${esc(F.q)}" placeholder="Search ${entries.length} magic items by name, type or effect…" aria-label="Search magic items" autocomplete="off" spellcheck="false">
+        ${plans.size ? `<div class="ip-filter-row" role="group" aria-label="Plans"><span class="ip-label">${esc(s.itemPlans.name)}</span>${chip("data-ip-plans", "1", `Only my plans (${plans.size})`, F.plans)}<small class="muted">Items added from your plans count as made with ${esc(s.itemPlans.name)}.</small></div>` : ""}
         <div class="ip-filter-row" role="group" aria-label="Type"><span class="ip-label">Type</span>${typesHere.map(([k, l]) => chip("data-ip-type", k, l, F.types.includes(k))).join("")}</div>
         <div class="ip-filter-row" role="group" aria-label="Rarity"><span class="ip-label">Rarity</span>${raritiesHere.map(([k, l]) => chip("data-ip-rarity", k, l, F.rarities.includes(k))).join("")}</div>
         <details class="ip-advanced"${advCount ? " open" : ""}>
@@ -953,7 +957,7 @@ function applyItemFilter(reorder = false) {
   for (const li of rows) {
     const d = li.dataset;
     const hay = d.q + (texts ? texts.get(d.id) ?? "" : "");
-    const ok = (!F.types.length || F.types.includes(d.type))
+    const ok = (!F.plans || d.plan === "1") && (!F.types.length || F.types.includes(d.type))
       && (!F.rarities.length || F.rarities.includes(d.rarity))
       && (F.attune === "any" || (F.attune === "yes") === (d.att === "1"))
       && (!F.mine || d.mine === "1")
@@ -1025,6 +1029,7 @@ function itemPickerClick(t) {
   const d = t.dataset, F = ui.itemFilter;
   const toggle = (list, key) => { const on = !list.includes(key); t.setAttribute("aria-pressed", on); return on ? [...list, key] : list.filter(x => x !== key); };
   if (d.ipType) { F.types = toggle(F.types, d.ipType); applyItemFilter(); return true; }
+  if (d.ipPlans) { F.plans = !F.plans; t.setAttribute("aria-pressed", String(F.plans)); applyItemFilter(); return true; }
   if (d.ipRarity) { F.rarities = toggle(F.rarities, d.ipRarity); applyItemFilter(); return true; }
   if (d.ipFx) { F.effects = toggle(F.effects, d.ipFx); applyItemFilter(); return true; }
   if (d.ipPreview) { previewItem(d.ipPreview); return true; }
@@ -1083,7 +1088,7 @@ function renderItems(s, p, f) {
     return `<li class="item-row hideable${open ? " open" : ""}${itemActive(f, it) ? "" : " inactive"}${isHidden(`row:${id}`) ? " is-hidden" : ""}">
       ${hideBtn(`row:${id}`, e?.name ?? "item")}
       <div class="item-line">
-        <button type="button" class="feature-toggle" data-toggle="${esc(id)}" aria-expanded="${open}"><span>${esc(e?.name ?? "Missing item")}</span><span class="muted">${esc(status || itemLine(e))}</span></button>
+        <button type="button" class="feature-toggle" data-toggle="${esc(id)}" aria-expanded="${open}"><span>${esc(e?.name ?? "Missing item")}${it.replicated ? ` <span class="chip-sm" title="Made with ${esc(s.itemPlans?.name ?? "Replicate Magic Item")}">Replicated</span>` : ""}</span><span class="muted">${esc(status || itemLine(e))}</span></button>
         <span class="item-controls">
           <label class="check"><input type="checkbox" data-item-equip="${esc(it.uid)}" ${it.equipped ? "checked" : ""}> Equipped</label>
           ${needsAttunement(e) ? `<label class="check"><input type="checkbox" data-item-attune="${esc(it.uid)}" ${it.attuned ? "checked" : ""}> Attuned</label>` : ""}
@@ -1093,7 +1098,7 @@ function renderItems(s, p, f) {
         ${status ? `<p class="muted">${esc(itemLine(e))}</p>` : ""}
         ${effects.length ? `<ul class="item-effects">${effects.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         ${md(String(e?.text ?? "").replace(/^\s*#{1,6}\s+.*\n+/, ""))}
-        ${ui.printing ? "" : `<p class="item-actions">${it.custom ? `<button type="button" class="link-btn" data-item-edit="${esc(it.uid)}">Edit</button> · ` : ""}<button type="button" class="link-btn" data-item-remove="${esc(it.uid)}">Remove</button></p>`}
+        ${ui.printing ? "" : `<p class="item-actions">${it.custom ? `<button type="button" class="link-btn" data-item-edit="${esc(it.uid)}">Edit</button> · ` : ""}${s.itemPlans && !it.custom ? `<button type="button" class="link-btn" data-item-replicated="${esc(it.uid)}">${it.replicated ? "Not replicated" : "Mark as replicated"}</button> · ` : ""}<button type="button" class="link-btn" data-item-remove="${esc(it.uid)}">Remove</button></p>`}
       </div>` : ""}
     </li>`;
   }).join("");
@@ -1104,7 +1109,8 @@ function renderItems(s, p, f) {
     ${!packItems.length && !items.length ? `<p class="muted">Load a content pack with items to pick from it, or make a custom item for DM loot.</p>` : ""}
     ${ui.itemDraft ? renderItemDraft() : ""}`;
   return hz("panel:items", "Magic items", "items-panel", `<div class="equip-sub"><h3>Magic items</h3>
-      ${anyAttune ? `<span class="attune-count${attuned > s.attuneMax ? " over" : ""}" title="How many magic items you can attune to at once">Attuned ${attuned} / ${s.attuneMax}</span>` : ""}</div>
+      ${anyAttune ? `<span class="attune-count${attuned > s.attuneMax ? " over" : ""}" title="How many magic items you can attune to at once">Attuned ${attuned} / ${s.attuneMax}</span>` : ""}
+      ${s.itemPlans ? (() => { const n = items.filter(it => it.replicated).length; return `<span class="attune-count${n > s.itemPlans.max ? " over" : ""}" title="Items from ${esc(s.itemPlans.name)}. Past the limit, the oldest one vanishes.">Replicated ${n} / ${s.itemPlans.max}</span>`; })() : ""}</div>
     ${rows ? `<ul class="item-list">${rows}</ul>` : items.length ? `<p class="muted">Everything here is hidden.</p>` : `<p class="muted">No magic items yet.</p>`}
     ${add}`);
 }
@@ -1158,14 +1164,14 @@ function itemChange(fn) {
   });
 }
 
-function addPackItem(id) {
+function addPackItem(id, { replicated = false } = {}) {
   const e = loadedPack?.items?.[id];
   if (!e) return;
   itemChange((p, file) => {
     file.snapshot.items = { ...(file.snapshot.items ?? {}), [id]: e };
     for (const g of e.grants ?? []) if (g.type === "spells") for (const sid of g.ids ?? []) if (loadedPack.spells?.[sid]) (file.snapshot.spells ??= {})[sid] = loadedPack.spells[sid];
     const attuned = p.items.filter(it => it.attuned).length;
-    p.items.push({ uid: newUid(), ref: id, equipped: true, attuned: !!e.attunement && attuned < summaryFor(file).attuneMax });
+    p.items.push({ uid: newUid(), ref: id, equipped: true, attuned: !!e.attunement && attuned < summaryFor(file).attuneMax, ...(replicated ? { replicated: true } : {}) });
   });
 }
 
@@ -1528,13 +1534,18 @@ function onClick(e) {
     render(); return;
   }
   if (d.itemOpen !== undefined) { ui.itemPicker = true; ui.itemFilter ??= newItemFilter(); ui.itemFilter.added = null; render(); root.querySelector("[data-ip-q]")?.focus(); return; }
-  if (d.itemAdd) { if (ui.itemFilter) ui.itemFilter.added = loadedPack?.items?.[d.itemAdd]?.name ?? null; return addPackItem(d.itemAdd); }
+  if (d.itemAdd) {
+    if (ui.itemFilter) ui.itemFilter.added = loadedPack?.items?.[d.itemAdd]?.name ?? null;
+    const plans = computed().itemPlans?.plans ?? [];
+    return addPackItem(d.itemAdd, { replicated: !!ui.itemFilter?.plans && plans.includes(d.itemAdd) });
+  }
   if (d.itemCustom !== undefined) { ui.itemDraft = { uid: null, name: "", text: "", attunement: false, effects: [newEffect("ac")] }; render(); root.querySelector('[data-focus="draft-name"]')?.focus(); return; }
   if (d.itemEdit) {
     const it = state.file.play.items.find(x => x.uid === d.itemEdit);
     if (it?.custom) { ui.itemDraft = { uid: it.uid, ...structuredClone(it.custom) }; render(); root.querySelector('[data-focus="draft-name"]')?.focus(); }
     return;
   }
+  if (d.itemReplicated) return itemChange(p => { const it = p.items.find(x => x.uid === d.itemReplicated); if (it) { if (it.replicated) delete it.replicated; else it.replicated = true; } });
   if (d.itemRemove) {
     const it = state.file.play.items.find(x => x.uid === d.itemRemove);
     const name = itemEntry(state.file, it)?.name ?? "this item";
@@ -1561,7 +1572,9 @@ function onClick(e) {
         p.hp.current = Math.max(0, p.hp.current - (n - fromTemp));
         // Taking damage while concentrating: a Constitution save, DC 10 or half the damage (up to 30).
         // Dropping to 0 Hit Points ends Concentration outright.
-        const conc = concentrating(state.file);
+        const steady = new Set(s.steadyConcentration ?? []);
+        const all = concentrating(state.file);
+        const conc = p.hp.current === 0 ? all : all.filter(x => !steady.has(x.spell));
         if (conc.length) {
           const names = conc.map(x => spellEntry(state.file, x.spell)?.name).join(", ");
           if (p.hp.current === 0) {

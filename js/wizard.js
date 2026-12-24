@@ -872,8 +872,8 @@ function applyLevelUp() {
   const res = resolve(draft.build, pack);
   const sum = summarize(draft.build, pack, res);
   if (newWarnings(res).length && !draft.build.overrides) return;
-  const snapshot = snapshotFor(res, pack);
   const f = structuredClone(lu.file);
+  const snapshot = keepCarried(snapshotFor(res, pack), f.snapshot);
   f.format = 2;
   f.build = normalizeBuild({ ...draft.build, overrides: !!(lu.file.build?.overrides || draft.build.overrides) });
   f.snapshot = snapshot;
@@ -886,6 +886,12 @@ function applyLevelUp() {
   f.play.hp.current = Math.max(0, Math.min(sum.hp ?? 0, f.play.hp.current + gain));
   clearLevelUp();
   window.dispatchEvent(new CustomEvent("levelled-up", { detail: f }));
+}
+
+// A rebuilt snapshot only has what the build itself uses. Magic items the character carries, and the
+// spells those items and active effects need, come from play rather than the build, so keep them.
+function keepCarried(next, prev = {}) {
+  return { ...next, items: { ...(prev.items ?? {}), ...(next.items ?? {}) }, spells: { ...(prev.spells ?? {}), ...(next.spells ?? {}) } };
 }
 
 // ---------- editing a finished character ----------
@@ -933,7 +939,7 @@ function applyEdit() {
   f.format = 2;
   f.build = normalizeBuild(structuredClone(draft.build));
   f.details = structuredClone(draft.details);
-  f.snapshot = snapshotFor(res, pack);
+  f.snapshot = keepCarried(snapshotFor(res, pack), editing.file.snapshot);
   if (pack.meta) f.pack = { version: pack.meta.version, built: pack.meta.built };
   f.updated = new Date().toISOString();
   // Keep damage taken: current HP moves by however much max HP changed.
