@@ -1,0 +1,142 @@
+/* "3.5 sheet" skin: the 2002 skin with the character sheet built like the ornate 3.5-era fan
+   sheets. The page is framed with pieces cut from public-domain engravings (assets/art, baked
+   into assets/tome): Crane's frame panels down the sides, the Ponset le Preux treetop across the
+   top, dragons and knights along the bottom. Section titles sit on rolled scrolls, numbers in
+   framed fields, labels on riveted plaques. Switched on by <html data-skin="retro" data-tome>,
+   so everything not restyled here comes from retro.css. Screen only; Export PDF is unchanged. */
+
+@media screen {
+[data-skin="retro"][data-tome] body { max-width: 1248px; }
+
+/* ---------- the sheet as one ornamented page ---------- */
+[data-skin="retro"][data-tome] .sheet {
+  position: relative; isolation: isolate; margin: 10px 0 6px; padding: 214px 110px 330px;
+  border: 8px ridge #6b4a2a; outline: 2px solid #1d140c;
+  background:
+    url("../assets/tome/corner-initial.webp") left -16px top -12px / 226px auto no-repeat,
+    url("../assets/tome/corner-monster.webp") right -22px top -16px / 286px auto no-repeat,
+    url("../assets/tome/frieze.webp") center 6px / 500px auto no-repeat,
+    url("../assets/tome/bottom-frieze.webp") center bottom 12px / min(1040px, 94%) auto no-repeat,
+    url("../assets/tome/corner-tl.webp") left 6px top 6px / 240px auto no-repeat,
+    url("../assets/tome/corner-tr.webp") right 6px top 6px / 240px auto no-repeat,
+    url("../assets/tome/corner-bl.webp") left 6px bottom 6px / 330px auto no-repeat,
+    url("../assets/tome/corner-br.webp") right 6px bottom 6px / 330px auto no-repeat,
+    url("../assets/tome/ghost.webp") center 720px / 820px auto no-repeat,
+    url("../assets/retro/parchment.png") #e9dcb9;
+}
+/* Crane's frame panels, stitched into a column down each side */
+[data-skin="retro"][data-tome] .sheet::before, [data-skin="retro"][data-tome] .sheet::after {
+  content: ""; position: absolute; z-index: -1; top: 190px; bottom: 120px; width: 88px; pointer-events: none;
+  background: url("../assets/tome/column-left.webp") center top / 88px auto repeat-y;
+  -webkit-mask-image: linear-gradient(transparent, #000 70px, #000 calc(100% - 150px), transparent);
+  mask-image: linear-gradient(transparent, #000 70px, #000 calc(100% - 150px), transparent);
+}
+[data-skin="retro"][data-tome] .sheet::before { left: 12px; }
+[data-skin="retro"][data-tome] .sheet::after { right: 12px; background-image: url("../assets/tome/column-right.webp"); }
+
+/* ---------- nameplate ---------- */
+[data-skin="retro"][data-tome] .sheet-head {
+  grid-template-columns: minmax(0, 1fr) 200px; grid-template-areas: "name seal" "fields seal" "tools tools" "actions actions";
+  margin-bottom: 22px; background: none; border: 0; outline: 0;
+}
+[data-skin="retro"][data-tome] .sheet-id h1 {
+  align-self: end; margin: 0 18px 0 0; padding: 0 2px 4px; border-bottom: 3px double #3a2412;
+  font-size: 62px; color: #24180b; text-shadow: none;
+}
+[data-skin="retro"][data-tome] .id-level {
+  width: 200px; height: 182px; margin: -6px 0 0; padding: 52px 0 0; place-content: start center; align-self: center;
+  border: 0; outline: 0; border-radius: 0 !important; background: url("../assets/tome/crest.webp") center / contain no-repeat;
+  color: #3a2412; text-shadow: none;
+}
+[data-skin="retro"][data-tome] .id-level span { font: 16px/1 "MrEavesSmallCaps", serif; letter-spacing: 0; text-transform: none; color: #3a2412; }
+[data-skin="retro"][data-tome] .id-level strong { font: 60px/1 "Blacher", serif; color: #7a1712; }
+[data-skin="retro"][data-tome] .id-fields { margin: 14px 18px 18px 0; gap: 12px 18px; background: none; border: 0; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+[data-skin="retro"][data-tome] .id-fields > div { padding: 0; border: 0; }
+[data-skin="retro"][data-tome] .id-fields dd { padding: 0 2px 1px; border-bottom: 1px solid #3a2412; box-shadow: 0 2px 0 #e9dcb9, 0 3px 0 #3a2412 !important; font-size: 20px; }
+[data-skin="retro"][data-tome] .id-fields dt { margin-top: 6px; padding: 0; border: 0; font: 14px/1.1 "MrEavesSmallCaps", serif; color: #5a3d1e; text-transform: none; letter-spacing: 0; }
+[data-skin="retro"][data-tome] .sheet-tools, [data-skin="retro"][data-tome] .sheet-actions { border: 3px double #b8962e; border-left-width: 0; border-right-width: 0; }
+
+/* ---------- section titles on rolled scrolls ---------- */
+[data-skin="retro"][data-tome] .panel > h2, [data-skin="retro"][data-tome] .panel > .panel-head {
+  position: relative; width: fit-content; max-width: calc(100% - 64px); min-width: 150px; box-sizing: border-box;
+  margin: -26px auto 12px; padding: 9px 26px 11px; border: 0; justify-content: center;
+  background: url("../assets/tome/scroll-band.svg") center / 100% 100% no-repeat;
+  font: normal 23px/1.15 "Blacher", serif; color: #24180b; text-shadow: none; text-align: center; white-space: nowrap;
+}
+[data-skin="retro"][data-tome] .panel > .panel-head > h2, [data-skin="retro"][data-tome] .panel > h2 label { font: normal 23px/1.15 "Blacher", serif; color: #24180b; text-shadow: none; }
+[data-skin="retro"][data-tome] .panel > h2::before, [data-skin="retro"][data-tome] .panel > h2::after, [data-skin="retro"][data-tome] .panel > .panel-head::before, [data-skin="retro"][data-tome] .panel > .panel-head::after {
+  content: ""; position: absolute; top: -7px; bottom: -7px; width: 30px; pointer-events: none;
+  background: url("../assets/tome/scroll-end-l.svg") center / 100% 100% no-repeat;
+}
+[data-skin="retro"][data-tome] .panel > h2::before, [data-skin="retro"][data-tome] .panel > .panel-head::before { left: -24px; }
+[data-skin="retro"][data-tome] .panel > h2::after, [data-skin="retro"][data-tome] .panel > .panel-head::after { right: -24px; background-image: url("../assets/tome/scroll-end-r.svg"); }
+[data-skin="retro"][data-tome] .panel-head .link-btn, [data-skin="retro"][data-tome] .panel-tools { color: #5a3d1e; font: 13px "MrEavesSmallCaps", serif; }
+[data-skin="retro"][data-tome] .layout-mode .panel > h2, [data-skin="retro"][data-tome] .layout-mode .panel > .panel-head { padding-right: 26px; }
+
+/* ---------- boxes: double ruled frames instead of maroon title bars ---------- */
+[data-skin="retro"][data-tome] .panel, [data-skin="retro"][data-tome] .ability-block, [data-skin="retro"][data-tome] .hp-box {
+  background: rgba(255, 250, 235, 0.38); border: 3px double #3a2412; outline: 1px solid #3a2412; outline-offset: 3px;
+}
+[data-skin="retro"][data-tome] .panel { padding: 0 12px 12px; margin-top: 24px; }
+[data-skin="retro"][data-tome] .conditions-bar { background: rgba(255, 250, 235, 0.38); border: 3px double #3a2412; outline: 1px solid #3a2412; outline-offset: 3px; margin-bottom: 16px; }
+[data-skin="retro"][data-tome] .conditions-bar > .label {
+  padding: 1px 4px; border: solid; border-width: 9px 15px; border-image: url("../assets/tome/plaque.svg") 12 20 fill / 9px 15px;
+  font: 15px/1 "MrEavesSmallCaps", serif; color: #f1e4c4; text-shadow: 1px 1px 0 #000;
+}
+[data-skin="retro"][data-tome] .main-col, [data-skin="retro"][data-tome] .side-col, [data-skin="retro"][data-tome] .abilities-col { gap: 22px; }
+[data-skin="retro"][data-tome] .sheet-grid { gap: 22px 26px; }
+
+/* labels on riveted plaques */
+[data-skin="retro"][data-tome] .ability-top h3, [data-skin="retro"][data-tome] .stat-box:is(.tracker-box, .armor-box, [data-hz="stat:size"]) > :is(.label, label), [data-skin="retro"][data-tome] .hp-box::before {
+  justify-self: start; width: fit-content; margin: -12px 0 4px 6px; padding: 1px 4px; background: none;
+  border: solid; border-width: 9px 15px; border-image: url("../assets/tome/plaque.svg") 12 20 fill / 9px 15px;
+  font: 15px/1 "MrEavesSmallCaps", serif; color: #f1e4c4; text-shadow: 1px 1px 0 #000;
+}
+[data-skin="retro"][data-tome] .hp-box::before { justify-self: center; margin: -14px auto 6px; font-size: 17px; }
+[data-skin="retro"][data-tome] .stat-box:is(.tracker-box, .armor-box, [data-hz="stat:size"]) > :is(.label, label) { margin: -12px auto 4px; }
+
+/* framed fields for the trackers and the numbers you type */
+[data-skin="retro"][data-tome] .stat-box:is(.tracker-box, .armor-box, [data-hz="stat:size"]) {
+  background: transparent; border: 9px solid transparent; border-image: url("../assets/tome/field.svg") 14 fill / 9px; padding: 0 4px 4px; overflow: visible;
+}
+[data-skin="retro"][data-tome] .stat-box > strong.small-value, [data-skin="retro"][data-tome] .tracker-box .stepper strong {
+  background: transparent; border: 8px solid transparent; border-image: url("../assets/tome/field.svg") 14 fill / 8px;
+}
+[data-skin="retro"][data-tome] .sheet :is(textarea, .coins input, .hp-temp input, .hp-adjust input, .ability-score) {
+  background: transparent; border: 9px solid transparent; border-image: url("../assets/tome/field.svg") 14 fill / 9px;
+}
+[data-skin="retro"][data-tome] .ability-block .ability-score { border-width: 6px; border-image-width: 6px; border-radius: 0 !important; padding: 0 2px; }
+
+/* abilities: lighter striping so the frame shows */
+[data-skin="retro"][data-tome] .ability-block li:nth-child(even) { background: rgba(90, 61, 30, 0.07); }
+[data-skin="retro"][data-tome] .ability-block li { border-bottom: 1px dotted #5a3d1e; color: #4a3a26; }
+[data-skin="retro"][data-tome] li.prof .dot { background: #1d140c; border-color: #1d140c; }
+
+/* HP: dragon heads perched on the box, like the dragons around HP on the old printed sheets */
+[data-skin="retro"][data-tome] .hp-box { position: relative; overflow: visible; }
+[data-skin="retro"][data-tome] .hp-box::after {
+  content: ""; position: absolute; left: -40px; right: -40px; top: -64px; height: 104px; pointer-events: none; z-index: 1;
+  background: url("../assets/tome/head-l.webp") left top / 104px auto no-repeat, url("../assets/tome/head-r.webp") right top / 104px auto no-repeat;
+}
+
+/* vine rule under the combat row, a faint coffee ring on the page */
+[data-skin="retro"][data-tome] .combat-strip { padding-bottom: 30px; background: url("../assets/tome/rule.webp") center bottom / auto 17px repeat-x; }
+[data-skin="retro"][data-tome] .sheet-grid { background: radial-gradient(circle at 64% 180px, transparent 66px, rgba(110, 62, 18, 0.13) 68px, rgba(110, 62, 18, 0.17) 72px, rgba(110, 62, 18, 0.06) 75px, transparent 77px); }
+
+/* tablets in portrait and smaller: drop the side columns, shrink the frame */
+@media (max-width: 980px) {
+  [data-skin="retro"][data-tome] .sheet { padding: 170px 26px 250px; background-size: 150px auto, 190px auto, 380px auto, 100% auto, 170px auto, 170px auto, 240px auto, 240px auto, 600px auto, auto; }
+  [data-skin="retro"][data-tome] .sheet::before, [data-skin="retro"][data-tome] .sheet::after { display: none; }
+  [data-skin="retro"][data-tome] .sheet-head { grid-template-columns: minmax(0, 1fr) 150px; }
+  [data-skin="retro"][data-tome] .id-level { width: 150px; height: 137px; padding-top: 38px; }
+  [data-skin="retro"][data-tome] .id-level strong { font-size: 44px; }
+  [data-skin="retro"][data-tome] .sheet-id h1 { font-size: 46px; }
+}
+@media (max-width: 760px) {
+  [data-skin="retro"][data-tome] .sheet { padding: 130px 12px 190px; }
+  [data-skin="retro"][data-tome] .sheet-head { grid-template-areas: "name seal" "fields fields" "tools tools" "actions actions"; grid-template-columns: minmax(0, 1fr) 110px; }
+  [data-skin="retro"][data-tome] .id-level { width: 110px; height: 100px; padding-top: 28px; }
+  [data-skin="retro"][data-tome] .id-level strong { font-size: 32px; }
+  [data-skin="retro"][data-tome] .sheet-id h1 { font-size: 36px; }
+}
+}
