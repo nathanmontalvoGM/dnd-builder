@@ -597,7 +597,8 @@ function queryOptions(ctx, q, scope) {
       const any = t.any ? Object.keys(items).filter(id => {
         const e = items[id];
         return (!t.any.rarity || e.rarity === t.any.rarity) && (!t.any.item_type || e.item_type === t.any.item_type)
-          && !asArray(t.any.not_types).includes(e.item_type);
+          && !asArray(t.any.not_types).includes(e.item_type)
+          && !(t.any.not_cursed && /\*\*Curse\.\*\*|\bthis [\w' -]{0,30}\bis cursed\b/i.test(e.text ?? "")); // a cursed item, not one that curses others
       }).sort((a, b) => items[a].name.localeCompare(items[b].name)) : [];
       const add = (id, group) => { if (seen.has(id)) return; seen.add(id); options.push({ value: id, label: items[id].name, sub: kind(items[id]), link: `#/items/${id}`, group }); };
       named.forEach(id => add(id, t.label ?? `Level ${t.level}+ plans`));
