@@ -397,6 +397,19 @@ export function renderEntry(kindKey, entry, pack) {
   return "";
 }
 
+// Species are listed under tabs by the book or setting they come from (frontmatter `group`).
+// Common is always first, Exotic and Homebrew last, everything else A to Z.
+export function speciesGroup(e) { return (e.group ?? "").trim() || (e.homebrew ? "Homebrew" : "Common"); }
+export function speciesGroups(entries) {
+  const rank = g => g === "Common" ? 0 : g === "Exotic" ? 2 : g === "Homebrew" ? 3 : 1;
+  const counts = new Map();
+  for (const e of entries) { const g = speciesGroup(e); counts.set(g, (counts.get(g) ?? 0) + 1); }
+  return [...counts].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)).map(([name, count]) => ({ name, count }));
+}
+export function groupTabs(groups, active, attr) {
+  return `<div class="group-tabs" role="tablist" aria-label="Book or setting">${groups.map(g => `<button type="button" role="tab" ${attr}="${esc(g.name)}" aria-selected="${g.name === active}">${esc(g.name)}<span class="count">${g.count}</span></button>`).join("")}</div>`;
+}
+
 export function listSecondary(kindKey, entry, pack) {
   switch (kindKey) {
     case "spells": return `${spellLevelLabel(entry.level)}${entry.school ? ` ${entry.school.toLowerCase()}` : ""}`;

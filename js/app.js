@@ -1,5 +1,5 @@
 import { getPack, savePack, removePack } from "./store.js";
-import { KINDS, renderEntry, listSecondary, esc, titleCase, spellLevelLabel } from "./render.js";
+import { KINDS, renderEntry, listSecondary, esc, titleCase, spellLevelLabel, speciesGroup, speciesGroups, groupTabs } from "./render.js";
 import { mountWizard, mountLevelUp, mountEdit, unmountWizard, hasDraft, draftLabel } from "./wizard.js";
 import { mountSheet, unmountSheet, setSheetPack, validateCharacter, openCharacter, restoreCharacter, currentCharacter, hasUnsavedChanges } from "./sheet.js";
 
@@ -123,10 +123,16 @@ function filterControls(kind) {
     const cats = [...new Set(Object.values(pack.feats ?? {}).map(x => x.category))].sort();
     extra = `<label><span>Category</span><select data-filter="category"><option value="">Any</option>${cats.map(c => `<option value="${esc(c)}" ${f.category === c ? "selected" : ""}>${esc(titleCase(c))}</option>`).join("")}</select></label>`;
   }
+  if (kind.key === "species") {
+    // tabs by book or setting; a search looks through every tab
+    const groups = speciesGroups(Object.values(pack.species ?? {}));
+    if (!groups.some(g => g.name === f.group)) f.group = groups[0]?.name;
+    if (groups.length) extra = groupTabs(groups, f.group, "data-group-tab");
+  }
   return `<div class="filters">
     <label class="search"><span class="visually-hidden">Search ${esc(kind.many.toLowerCase())}</span>
       <input type="search" data-filter="q" placeholder="Search ${esc(kind.many.toLowerCase())}" value="${esc(f.q ?? "")}" autocomplete="off"></label>
-    ${extra ? `<div class="filter-row">${extra}</div>` : ""}
+    ${extra && kind.key !== "species" ? `<div class="filter-row">${extra}</div>` : extra}
   </div>`;
 }
 
@@ -137,7 +143,8 @@ function listItems(kind, activeId) {
     (!q || (e.name ?? e.id).toLowerCase().includes(q)) &&
     (f.level === undefined || f.level === "" || String(e.level) === String(f.level)) &&
     (!f.list || [].concat(e.lists ?? []).includes(f.list)) &&
-    (!f.category || e.category === f.category));
+    (!f.category || e.category === f.category) &&
+    (kind.key !== "species" || q || !f.group || speciesGroup(e) === f.group));
   if (!items.length) {
     const total = Object.keys(pack[kind.key] ?? {}).length;
     return `<p class="list-empty">${total ? "Nothing matches. Clear the search or filters to see everything." : `This pack has no ${esc(kind.many.toLowerCase())} yet.`}</p>`;
@@ -145,7 +152,7 @@ function listItems(kind, activeId) {
   return `<ul class="entry-list">${items.map(e => `
     <li><a href="#/${kind.path}/${encodeURIComponent(e.id)}" ${e.id === activeId ? 'aria-current="page"' : ""}>
       <span class="name">${esc(e.name ?? e.id)}${e.homebrew ? ' <span class="badge">Homebrew</span>' : ""}</span>
-      <span class="sub">${esc(listSecondary(kind.key, e, pack))}</span>
+      <span class="sub">${esc([kind.key === "species" && q ? speciesGroup(e) : "", listSecondary(kind.key, e, pack)].filter(Boolean).join(", "))}</span>
     </a></li>`).join("")}</ul>`;
 }
 
@@ -178,6 +185,11 @@ function renderBrowser() {
       </div>
     </div>`;
 
+  app.querySelectorAll("[data-group-tab]").forEach(el => el.addEventListener("click", () => {
+    filters[kind.key].group = el.dataset.groupTab;
+    app.querySelectorAll("[data-group-tab]").forEach(b => b.setAttribute("aria-selected", String(b === el)));
+    $("#list").innerHTML = listItems(kind, id);
+  }));
   app.querySelectorAll("[data-filter]").forEach(el => {
     const ev = el.tagName === "INPUT" ? "input" : "change";
     el.addEventListener(ev, () => {

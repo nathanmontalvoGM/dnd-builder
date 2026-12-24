@@ -234,6 +234,12 @@
 }
 [data-skin="retro"] .kind-tabs a[aria-current="page"] { background: var(--surface); border-bottom-color: var(--surface); color: #8b0000; }
 [data-skin="retro"] .browser { padding: 10px 0 0; max-width: none; }
+[data-skin="retro"] .group-tabs { gap: 2px; border-bottom: 2px solid var(--box-border); }
+[data-skin="retro"] .group-tabs button {
+  padding: 4px 10px; margin-bottom: -2px; border: 1px solid var(--box-border); border-bottom: 2px solid var(--box-border);
+  background: linear-gradient(#efe4c6, #d9c7a0); font: bold 13px var(--sans); color: #3a2a1a;
+}
+[data-skin="retro"] .group-tabs button[aria-selected="true"] { background: var(--surface); border-bottom-color: var(--surface); color: #8b0000; }
 [data-skin="retro"] .entry-list a { padding: 2px 6px; border: 0; color: #8b0000; text-decoration: underline; }
 [data-skin="retro"] .entry-list a::before { content: "» "; color: var(--gold); text-decoration: none; }
 [data-skin="retro"] .entry-list a[aria-current="page"] { background: #f6e7b4; font-weight: bold; text-decoration: none; }

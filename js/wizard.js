@@ -1,7 +1,7 @@
 // The character creation wizard. All state lives in `draft`; every change re-runs the
 // engine and re-renders, so what's on screen is always what the rules say.
 import { resolve, summarize, emptyBuild, normalizeBuild, setStartingClass, setTotalLevel, setSubclass, addClass, removeClass, changeClass, setClassLevel, levelUp, multiclassBlockers, mergeContent, snapshotFor, finalScores, allDecisions, baseScores, asiIncrements, titleCase } from "./engine.js";
-import { esc, md, renderGrants, makeLinker } from "./render.js";
+import { esc, md, renderGrants, makeLinker, speciesGroup, speciesGroups, groupTabs } from "./render.js";
 import { ABILITIES, ABBR, ABILITY_KEYS, STANDARD_ARRAY, POINT_BUY, ALIGNMENTS, mod, signed, ordinal } from "./rules.js";
 
 const DRAFT_KEY = "character-builder:draft";
@@ -179,9 +179,10 @@ function heading(title, intro) {
   return `<h1 id="step-heading">${esc(title)}</h1>${intro ? `<p class="step-intro">${intro}</p>` : ""}`;
 }
 
-function entryCards(bucket, field, current, describe) {
-  const entries = Object.entries(pack[bucket] ?? {}).sort(([, a], [, b]) => a.name.localeCompare(b.name));
-  if (!entries.length) return `<p class="muted">This content pack has no ${esc(bucket)} yet.</p>`;
+function entryCards(bucket, field, current, describe, keep = () => true) {
+  const all = Object.entries(pack[bucket] ?? {});
+  if (!all.length) return `<p class="muted">This content pack has no ${esc(bucket)} yet.</p>`;
+  const entries = all.filter(([, e]) => keep(e)).sort(([, a], [, b]) => a.name.localeCompare(b.name));
   return `<div class="pick-grid" role="radiogroup" aria-label="${esc(titleCase(field))}">${entries.map(([id, e]) => `
     <label class="pick-card ${current === id ? "selected" : ""}">
       <input type="radio" name="pick-${field}" data-pick="${field}" value="${esc(id)}" ${current === id ? "checked" : ""}>
@@ -252,8 +253,17 @@ function stepPick(field, bucket, title, res) {
   const preview = entry
     ? `<details class="preview"><summary>Everything ${esc(entry.name)} gives you</summary>${renderGrants(entry.grants, { link: (k, id, l) => makeLinker(pack)(k, id, l).replace("<a ", '<a target="_blank" rel="noopener" '), choices: new Map(), levelWord: "Character level", subclasses: [] }) || ""}</details>`
     : "";
+  let tabs = "", keep, elsewhere = "";
+  if (bucket === "species") {
+    // tabs by book or setting; open on the tab of the species already picked
+    const groups = speciesGroups(Object.values(pack.species ?? {}));
+    if (!groups.some(g => g.name === ui.speciesTab)) ui.speciesTab = entry ? speciesGroup(entry) : groups[0]?.name;
+    tabs = groups.length ? groupTabs(groups, ui.speciesTab, "data-species-tab") : "";
+    keep = e => speciesGroup(e) === ui.speciesTab;
+    if (entry && speciesGroup(entry) !== ui.speciesTab) elsewhere = `<p class="muted">You picked ${esc(entry.name)}, under the ${esc(speciesGroup(entry))} tab.</p>`;
+  }
   return `${heading(title, intros[field])}
-    ${entryCards(bucket, field, b[field], describe)}
+    ${tabs}${elsewhere}${entryCards(bucket, field, b[field], describe, keep)}
     ${entry ? `${preview}<h2>${esc(entry.name)} choices</h2>${renderDecisions(res.decisions[field]) || `<p class="muted">Nothing to choose here.</p>`}` : ""}`;
 }
 
@@ -659,6 +669,7 @@ function onClick(e) {
     window.scrollTo({ top: 0 });
     return;
   }
+  if (t.dataset.speciesTab) { ui.speciesTab = t.dataset.speciesTab; render(); root.querySelector(`[data-species-tab="${CSS.escape(ui.speciesTab)}"]`)?.focus(); return; }
   if (t.dataset.mcRemove) return update(d => { d.build = removeClass(d.build, Number(t.dataset.mcRemove)); });
   if (t.hasAttribute("data-apply")) return applyLevelUp();
   if (t.hasAttribute("data-cancel-levelup")) { clearLevelUp(); location.hash = "#/sheet"; return; }
