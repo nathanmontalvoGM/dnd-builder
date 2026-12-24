@@ -6,7 +6,7 @@ import { esc, md } from "./render.js";
 import { itemLine, describeItemEffects, needsAttunement, customEntry, EFFECTS, effectDef, newEffect, DAMAGE_TYPES, SKILL_NAMES,
   ITEM_TYPES, RARITIES, rarityRank, EFFECT_KINDS, itemEffectKinds, itemPrice, canAttune } from "./items.js";
 import { hasEffect, effectOptions, selfOnly, effectEntry, effectName, effectConditions, describeEffect, endsOnRest } from "./effects.js";
-import { ABILITIES, ABBR, ABILITY_KEYS, SKILLS, signed, ordinal, CONDITIONS, CONDITION_NAMES, MASTERY } from "./rules.js";
+import { ABILITIES, ABBR, ABILITY_KEYS, SKILLS, signed, ordinal, CONDITIONS, CONDITION_NAMES, MASTERY, WEAPONS, weaponChoices } from "./rules.js";
 
 const OPEN_KEY = "character-builder:sheet";
 const COINS = ["cp", "sp", "ep", "gp", "pp"];
@@ -75,7 +75,7 @@ const snapshotPack = file => ({ meta: { version: file.pack?.version }, ...file.s
 // Pack items are copied into snapshot.items so the sheet works without the pack.
 const itemEntry = (file, it) => (it.custom ? customEntry(it.custom, it.uid) : file.snapshot?.items?.[it.ref] ?? null);
 const itemActive = (file, it) => !!it.equipped && (!needsAttunement(itemEntry(file, it)) || !!it.attuned);
-const activeItems = file => (file.play?.items ?? []).filter(it => itemActive(file, it)).map(it => ({ key: it.uid, entry: itemEntry(file, it) })).filter(x => x.entry);
+const activeItems = file => (file.play?.items ?? []).filter(it => itemActive(file, it)).map(it => ({ key: it.uid, entry: itemEntry(file, it), base: it.base })).filter(x => x.entry);
 const newUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // Spell effects live in play.effects: { uid, spell (a spell id), option (index of the chosen version, or
@@ -1083,15 +1083,19 @@ function renderItems(s, p, f) {
     const id = `item:${it.uid}`;
     if (!shown(`row:${id}`)) return "";
     const open = ui.printing || ui.open.has(id);
-    const status = !e ? "Not in this character's content" : !it.equipped ? "Not equipped" : needsAttunement(e) && !it.attuned ? "Not attuned: no effect yet" : "";
+    const fits = weaponChoices(e); // "any weapon" items: pick which weapon it is
+    const base = fits?.includes(it.base) ? it.base : null;
+    const status = !e ? "Not in this character's content" : fits && !base ? "Choose which weapon it is" : !it.equipped ? "Not equipped" : needsAttunement(e) && !it.attuned ? "Not attuned: no effect yet" : "";
     const effects = describeItemEffects(e);
+    const basePick = fits && !ui.printing ? `<label class="item-base">Weapon <select data-item-base="${esc(it.uid)}"><option value="">Choose…</option>${fits.map(n => `<option${n === base ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : "";
     return `<li class="item-row hideable${open ? " open" : ""}${itemActive(f, it) ? "" : " inactive"}${isHidden(`row:${id}`) ? " is-hidden" : ""}">
       ${hideBtn(`row:${id}`, e?.name ?? "item")}
       <div class="item-line">
-        <button type="button" class="feature-toggle" data-toggle="${esc(id)}" aria-expanded="${open}"><span>${esc(e?.name ?? "Missing item")}${it.replicated ? ` <span class="chip-sm" title="Made with ${esc(s.itemPlans?.name ?? "Replicate Magic Item")}">Replicated</span>` : ""}</span><span class="muted">${esc(status || itemLine(e))}</span></button>
+        <button type="button" class="feature-toggle" data-toggle="${esc(id)}" aria-expanded="${open}"><span>${esc(e?.name ?? "Missing item")}${base ? ` (${esc(base)})` : ""}${it.replicated ? ` <span class="chip-sm" title="Made with ${esc(s.itemPlans?.name ?? "Replicate Magic Item")}">Replicated</span>` : ""}</span><span class="muted">${esc(status || itemLine(e))}</span></button>
         <span class="item-controls">
           <label class="check"><input type="checkbox" data-item-equip="${esc(it.uid)}" ${it.equipped ? "checked" : ""}> Equipped</label>
           ${needsAttunement(e) ? `<label class="check"><input type="checkbox" data-item-attune="${esc(it.uid)}" ${it.attuned ? "checked" : ""}> Attuned</label>` : ""}
+          ${basePick}
         </span>
       </div>
       ${open ? `<div class="feature-body item-body">
@@ -1391,6 +1395,7 @@ function onInput(e) {
 function onChange(e) {
   const t = e.target;
   if (t.matches("[data-rest-swap]")) return changeRestPick(t.dataset.restSwap, t.value, Number(t.dataset.slot ?? 0));
+  if (t.matches("[data-item-base]")) return itemChange(p => { const it = p.items.find(x => x.uid === t.dataset.itemBase); if (it) { if (t.value) it.base = t.value; else delete it.base; } });
   // Leaving an attack's name box: redraw so its Weapon Mastery tag follows the new name.
   if (t.dataset.attack != null && t.dataset.field === "name") return render();
   if (ui.fxPicker && t.matches("[data-fx-others]")) { ui.fxPicker.others = t.checked; return; }

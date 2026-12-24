@@ -1018,3 +1018,6 @@ li.expert .dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--verdigr
 .attack-table td .mastery-tag { margin: 0.2rem 0 0; }
 .rest-swap-menus { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 @media print { .mastery-chip { pointer-events: none; } }
+/* "any weapon" magic items: which weapon it is */
+.item-base { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9em; color: var(--muted); }
+.item-base select { font: inherit; color: var(--ink); max-width: 11rem; }

@@ -99,6 +99,42 @@ export const WEAPONS = {
   Longbow: W("martial", "ranged", "Slow"), Musket: W("martial", "ranged", "Slow"), Pistol: W("martial", "ranged", "Vex"),
 };
 
+// Damage, damage type and properties (besides mastery) for each weapon, from the 2024 weapon table.
+const WS = {
+  Club: ["1d4", "Bludgeoning", "Light"], Dagger: ["1d4", "Piercing", "Finesse, Light, Thrown (20/60)"], Greatclub: ["1d8", "Bludgeoning", "Two-Handed"],
+  Handaxe: ["1d6", "Slashing", "Light, Thrown (20/60)"], Javelin: ["1d6", "Piercing", "Thrown (30/120)"], "Light Hammer": ["1d4", "Bludgeoning", "Light, Thrown (20/60)"],
+  Mace: ["1d6", "Bludgeoning", ""], Quarterstaff: ["1d6", "Bludgeoning", "Versatile (1d8)"], Sickle: ["1d4", "Slashing", "Light"], Spear: ["1d6", "Piercing", "Thrown (20/60), Versatile (1d8)"],
+  Dart: ["1d4", "Piercing", "Finesse, Thrown (20/60)"], "Light Crossbow": ["1d8", "Piercing", "Ammunition (80/320; Bolt), Loading, Two-Handed"],
+  Shortbow: ["1d6", "Piercing", "Ammunition (80/320; Arrow), Two-Handed"], Sling: ["1d4", "Bludgeoning", "Ammunition (30/120; Bullet)"],
+  Battleaxe: ["1d8", "Slashing", "Versatile (1d10)"], Flail: ["1d8", "Bludgeoning", ""], Glaive: ["1d10", "Slashing", "Heavy, Reach, Two-Handed"],
+  Greataxe: ["1d12", "Slashing", "Heavy, Two-Handed"], Greatsword: ["2d6", "Slashing", "Heavy, Two-Handed"], Halberd: ["1d10", "Slashing", "Heavy, Reach, Two-Handed"],
+  Lance: ["1d10", "Piercing", "Heavy, Reach, Two-Handed (unless mounted)"], Longsword: ["1d8", "Slashing", "Versatile (1d10)"], Maul: ["2d6", "Bludgeoning", "Heavy, Two-Handed"],
+  Morningstar: ["1d8", "Piercing", ""], Pike: ["1d10", "Piercing", "Heavy, Reach, Two-Handed"], Rapier: ["1d8", "Piercing", "Finesse"],
+  Scimitar: ["1d6", "Slashing", "Finesse, Light"], Shortsword: ["1d6", "Piercing", "Finesse, Light"], Trident: ["1d8", "Piercing", "Thrown (20/60), Versatile (1d10)"],
+  Warhammer: ["1d8", "Bludgeoning", "Versatile (1d10)"], "War Pick": ["1d8", "Piercing", "Versatile (1d10)"], Whip: ["1d4", "Slashing", "Finesse, Reach"],
+  Blowgun: ["1", "Piercing", "Ammunition (25/100; Needle), Loading"], "Hand Crossbow": ["1d6", "Piercing", "Ammunition (30/120; Bolt), Light, Loading"],
+  "Heavy Crossbow": ["1d10", "Piercing", "Ammunition (100/400; Bolt), Heavy, Loading, Two-Handed"], Longbow: ["1d8", "Piercing", "Ammunition (150/600; Arrow), Heavy, Two-Handed"],
+  Musket: ["1d12", "Piercing", "Ammunition (40/120; Bullet), Loading, Two-Handed"], Pistol: ["1d10", "Piercing", "Ammunition (30/90; Bullet), Loading"],
+};
+for (const [n, [damage, type, props]] of Object.entries(WS)) Object.assign(WEAPONS[n], { damage, damageType: type, properties: props });
+
+// Magic weapons that can be "any" weapon (Weapon +1, Trick Weapon, Flame Tongue): which weapons fit
+// the item's base_item text, or null when the item isn't one you pick a weapon for.
+export function weaponChoices(entry) {
+  if (!entry || entry.item_type !== "weapon") return null;
+  const b = String(entry.base_item ?? "");
+  if (!/\bany\b/i.test(b) || /^any ammunition$/i.test(b.trim())) return null;
+  const named = Object.keys(WEAPONS).filter(n => new RegExp(`\\b${n}s?\\b`, "i").test(b));
+  if (named.length && !/simple|martial|melee|ranged/i.test(b)) return named;
+  return Object.keys(WEAPONS).filter(n => {
+    const w = WEAPONS[n];
+    return (!/\bmelee\b/i.test(b) || w.range === "melee") && (!/\branged\b/i.test(b) || w.range === "ranged")
+      && (!/simple/i.test(b) || /martial/i.test(b) || w.category === "simple") && (!/martial/i.test(b) || /simple/i.test(b) || w.category === "martial")
+      && (!/finesse/i.test(b) || w.finesse) && (!/thrown/i.test(b) || /Thrown/.test(w.properties)) && (!/ammunition property/i.test(b) || /Ammunition/.test(w.properties))
+      && (!/slashing/i.test(b) || w.damageType === "Slashing");
+  });
+}
+
 // What each mastery property does, in short.
 export const MASTERY = {
   Cleave: "Once per turn, when you hit with a melee attack, you can attack a second creature within 5 feet of the first and within your reach. On a hit it takes the weapon's damage, without your ability modifier unless that's negative.",

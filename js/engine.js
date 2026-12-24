@@ -3,7 +3,7 @@
 // It never mutates the build; the UI re-runs resolve() after every change.
 import {
   ABILITY_KEYS, ABILITIES, SKILLS, STANDARD_ARRAY, POINT_BUY, STANDARD_LANGUAGES,
-  mod, profBonus, pactSlots, maxSpellLevel, multiclassSlots, WEAPONS, weaponProficient,
+  mod, profBonus, pactSlots, maxSpellLevel, multiclassSlots, WEAPONS, weaponProficient, weaponChoices,
 } from "./rules.js";
 
 // Capitalize each word ("alchemist's supplies" -> "Alchemist's Supplies", not "Alchemist'S").
@@ -223,7 +223,15 @@ function resolvePass(build, pack, scores, extras = {}, prior = null) {
     if (!e) continue;
     const scope = newScope({ path: `item.${it.key}`, step: "items", label: e.name, levelWord: "character" });
     walk(ctx, e.grants, scope, out.decisions.items);
-    if (e.weapon) out.weapons.push({ ...e.weapon, name: e.weapon.name ?? e.name, source: e.name });
+    // "Any weapon" items (Weapon +1, Trick Weapon): the attack uses the weapon picked on the sheet,
+    // with the item's own bonus and extras. Until one is picked there's no attack row.
+    const fits = weaponChoices(e);
+    if (fits) {
+      const bw = fits.includes(it.base) ? WEAPONS[it.base] : null;
+      if (bw) out.weapons.push({ ...(e.weapon ?? {}), base: it.base, name: `${e.name} (${it.base})`, source: e.name,
+        damage: bw.damage, damage_type: bw.damageType, ability: bw.finesse ? "finesse" : bw.range === "ranged" ? "dex" : "str",
+        properties: [bw.properties, bw.mastery ? `Mastery: ${bw.mastery}` : ""].filter(Boolean).join(", ") });
+    } else if (e.weapon) out.weapons.push({ ...e.weapon, name: e.weapon.name ?? e.name, source: e.name });
     if (e.armor) out.armorItems.push({ ...e.armor, name: e.name, source: e.name });
   }
 
@@ -967,7 +975,7 @@ export function summarize(build, pack, res = resolve(build, pack)) {
     const dmgMod = mods[ab] + plus + sumBonus(b => b.to === "damage") + liveDamage(ab).reduce((n, d) => n + (d.value ?? 0), 0);
     return {
       name: w.name, source: w.source, ability: ab, properties: w.properties ?? null,
-      attack: (w.proficient === false ? 0 : pb) + mods[ab] + plus + sumBonus(b => b.to === "attack"),
+      attack: (w.proficient === false || (w.base && !weaponProficient(w.base, res.proficiencies.weapon.map(x => x.value))) ? 0 : pb) + mods[ab] + plus + sumBonus(b => b.to === "attack"),
       attackDice: [...attackDice, ...diceFor(b => b.to === "attack")],
       damage: [`${w.damage ?? "1"}${dmgMod ? signedStr(dmgMod) : ""} ${w.damage_type ?? ""}`.trim(), w.extra, ...damageDice].filter(Boolean).join(" + "),
     };
