@@ -1031,3 +1031,8 @@ li.expert .dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--verdigr
 .atk-form input { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0.3rem 0.45rem; }
 .atk-form .atk-actions { grid-column: 1 / -1; display: flex; gap: 0.8rem; align-items: center; }
 @media (max-width: 760px) { .attack-table tr.attack-editing { display: block; } .atk-form { grid-template-columns: 1fr 1fr; } .atk-form .atk-field.wide { grid-column: 1 / -1; } }
+
+/* Coin boxes are narrow: the number spinners covered the digits (a 4-digit gold total was cut off).
+   Typing and the arrow keys still change the amount. */
+.coins input { appearance: textfield; -moz-appearance: textfield; min-width: 0; }
+.coins input::-webkit-inner-spin-button, .coins input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

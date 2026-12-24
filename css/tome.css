@@ -140,3 +140,5 @@
   [data-skin="retro"][data-tome] .sheet-id h1 { font-size: 36px; }
 }
 }
+[data-skin="retro"][data-tome] .sheet .coins input { border-width: 6px; border-image-width: 6px; padding: 2px 0 3px; text-align: center; letter-spacing: -0.02em; }
+[data-skin="retro"][data-tome] .sheet .coins { gap: 0.25rem; }

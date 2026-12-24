@@ -361,6 +361,9 @@ function sourceLabel(scope, classLevel) {
 function apply(ctx, g, scope, into, classLevel) {
   const { out } = ctx;
   const source = sourceLabel(scope, classLevel);
+  // `while: Shifted` on a stat or bonus (not a feature): it only counts while that state is switched
+  // on. A feature with the same `while` gives the sheet its toggle (Shifter: +10 ft Speed while shifted).
+  if (g.while && g.type !== "feature" && g.type !== "choice" && !ctx.states.has(g.while)) return;
   switch (g.type) {
     case "feature": {
       // Features marked unique (Extra Attack, Unarmored Defense) don't stack when two classes give them.
